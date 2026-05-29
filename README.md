@@ -7,14 +7,9 @@ Vite plugin to transform SVGs into React components. Uses [svgr](https://github.
 ## Installation
 
 ```sh
-# npm
-npm install --save-dev vite-plugin-svgr
+npm i -D vite-plugin-svgr
 
-# yarn
-yarn add -D vite-plugin-svgr
-
-# pnpm
-pnpm add -D vite-plugin-svgr
+Requires Vite 4+. For Vite 3, pin to the previous major.
 ```
 
 ## Usage
