@@ -36,32 +36,52 @@ export default function vitePluginSvgr({
       }
 
       const filePath = id.replace(postfixRE, "");
-      const svgCode = await fs.promises.readFile(filePath, "utf8");
-      // `tsx` injects an import-interop helper here during tests, which adds
-      // an unreachable branch to coverage for these ESM-only modules.
-      /* c8 ignore next 2 */
-      const { transform: svgrTransform } = await import("@svgr/core");
-      const { default: jsx } = await import("@svgr/plugin-jsx");
-      const componentCode = await svgrTransform(svgCode, svgrOptions, {
-        filePath,
-        caller: {
-          defaultPlugins: [jsx],
-        },
-      });
-      const meta = (this as { meta?: { rolldownVersion?: string } } | undefined)?.meta;
 
-      if (meta?.rolldownVersion != null) {
+      try {
+        const svgCode = await fs.promises.readFile(filePath, "utf8");
+        /* c8 ignore next 2 */
+        const { transform: svgrTransform } = await import("@svgr/core");
+        const { default: jsx } = await import("@svgr/plugin-jsx");
+        const componentCode = await svgrTransform(svgCode, svgrOptions, {
+          filePath,
+          caller: {
+            defaultPlugins: [jsx],
+          },
+        });
+        const meta = (this as { meta?: { rolldownVersion?: string } } | undefined)?.meta;
+
+        if (meta?.rolldownVersion != null) {
+          /* c8 ignore next */
+          const { transformWithOxc } = await import("vite");
+          const res = await transformWithOxc(componentCode, id, {
+            lang: "jsx",
+            ...oxcOptions,
+          });
+
+          return {
+            code: res.code,
+            map: null, // TODO:
+          };
+        }
+
         /* c8 ignore next */
-        const { transformWithOxc } = await import("vite");
-        const res = await transformWithOxc(componentCode, id, {
-          lang: "jsx",
-          ...oxcOptions,
+        const { transformWithEsbuild } = await import("vite");
+        const res = await transformWithEsbuild(componentCode, id, {
+          loader: "jsx",
+          ...esbuildOptions,
         });
 
         return {
           code: res.code,
           map: null, // TODO:
         };
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        throw new Error(
+          `[vite-plugin-svgr] failed to load "${id}". ` +
+            `Ensure the file is a valid SVG and the import ends in "?react". ` +
+            `Cause: ${reason}`,
+        );
       }
 
       /* c8 ignore next */
